@@ -255,17 +255,21 @@
     const ALLOWED_IP = "118.163.252.222";
     const MAX_DISTANCE_METERS = 1000;
 
-    // 總部座標（請依總部實際經緯度確認）
-    const HQ_LAT = 23.4801;
-    const HQ_LNG = 120.4497;
+    // 總部座標（依設定集經緯度設定）
+    const HQ_LAT = 23.478976184536734;
+    const HQ_LNG = 120.46318714475196;
 
     // ====== 狀態變數 ======
     let currentUid = "";
-    let currentUser = null; // { name, department, status }
+    let currentUser = null; // { empId, name, department, status }
     let currentIp = "";
     let ipMatched = false;
     let currentCoords = null; // { lat, lng, distanceMeters }
     let isMobile = false;
+
+    function isActiveStatus(status) {
+      return status === "啟用" || status === "在職";
+    }
 
     // ====== 時鐘更新 ======
     function updateClock() {
@@ -427,8 +431,8 @@
         }
         listEl.innerHTML = data.records.map((r) => `
           <div class="record-item">
-            <div><strong>${escapeHtml(r.type || "打卡")}</strong>｜${escapeHtml(r.timestamp || "")}</div>
-            <div style="color:#656d76;">IP：${escapeHtml(r.ip || "-")}｜距離：${escapeHtml(String(r.distance ?? "-"))}m</div>
+            <div><strong>${escapeHtml(r.type || r["動作"] || "打卡")}</strong>｜${escapeHtml(r.timestamp || r["伺服器時間"] || "")}</div>
+            <div style="color:#656d76;">IP：${escapeHtml(r.ip || r["來源IP"] || "-")}｜距離：${escapeHtml(String(r.distance ?? r["距離(公尺)"] ?? "-"))}m</div>
           </div>
         `).join("");
       } catch (e) {
@@ -446,7 +450,7 @@
         return;
       }
 
-      if (!currentUser || currentUser.status !== "啟用") {
+      if (!currentUser || !isActiveStatus(currentUser.status)) {
         renderUnboundWithUid(currentUid, "目前尚未綁定");
         setMessage("warn", "您的帳號尚未綁定或非啟用狀態，請複製上方 UID 交由管理員建檔。");
         return;
@@ -479,8 +483,9 @@
           body: JSON.stringify({
             action: "checkin",
             uid: currentUid,
-            name: currentUser.name,
-            department: currentUser.department,
+            empId: currentUser.empId || currentUser["工號"] || "",
+            name: currentUser.name || currentUser["姓名"] || "",
+            department: currentUser.department || currentUser["部門"] || "",
             ip: currentIp,
             lat: loc.lat,
             lng: loc.lng,
@@ -547,10 +552,16 @@
         }
 
         const userCheck = await verifyEmployee(currentUid);
-        if (userCheck && userCheck.ok && userCheck.user && userCheck.user.status === "啟用") {
-          currentUser = userCheck.user;
+        const rawUser = userCheck && (userCheck.user || userCheck.data);
+        if (userCheck && userCheck.ok && rawUser && isActiveStatus(rawUser.status || rawUser["狀態"])) {
+          currentUser = {
+            empId: rawUser.empId || rawUser["工號"] || "",
+            name: rawUser.name || rawUser["姓名"] || "",
+            department: rawUser.department || rawUser["部門"] || "",
+            status: rawUser.status || rawUser["狀態"] || ""
+          };
           document.getElementById("userBox").innerHTML = `
-            <div><strong>${escapeHtml(currentUser.department || "")}</strong>｜${escapeHtml(currentUser.name || "")}</div>
+            <div><strong>${escapeHtml(currentUser.department)}</strong>｜${escapeHtml(currentUser.name)}</div>
             <div style="font-size:12px; color:#656d76; margin-top:4px;">狀態：${escapeHtml(currentUser.status)}</div>
           `;
           btn.disabled = false;
@@ -560,7 +571,7 @@
           renderUnboundWithUid(currentUid, "目前尚未綁定");
           btn.disabled = true;
           btn.textContent = "尚未綁定";
-          setMessage("warn", "目前尚未綁定，請複製上方 UID 交由管理員加入員工名單並設為「啟用」。");
+          setMessage("warn", "目前尚未綁定，請複製上方 UID 交由管理員加入員工名單並設為啟用。");
         }
       } catch (err) {
         const msg = err && err.message ? err.message : String(err);
