@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>總部打卡系統</title>
+  <!-- LINE LIFF SDK -->
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <style>
+    :root {
+      --primary: #1a1a1a;
+      --accent: #06c755;
+      --danger: #d9534f;
+      --bg: #f6f6f5;
+      --card: #ffffff;
+      --text: #222222;
+      --muted: #777777;
+      --border: #e5e5e5;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 16px 40px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 420px;
+    }
+
+    /* 頂部使用者資訊 */
+    .header {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+    .header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+    .user-info {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* 分頁切換 */
+    .tabs {
+      display: flex;
+      background: #e9e9e7;
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 20px;
+    }
+    .tab-btn {
+      flex: 1;
+      border: none;
+      background: transparent;
+      padding: 10px 0;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--muted);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: var(--card);
+      color: var(--text);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    }
+
+    /* 卡片區塊 */
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 28px 20px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.04);
+      text-align: center;
+    }
+
+    .hidden { display: none !important; }
+
+    /* 電子鐘 */
+    .date-display {
+      font-size: 14px;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+    }
+    .clock-display {
+      font-size: 46px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      margin: 8px 0 24px;
+      color: var(--primary);
+    }
+
+    /* 狀態提示 */
+    .status-pill {
+      display: inline-block;
+      font-size: 13px;
+      padding: 6px 12px;
+      border-radius: 99px;
+      background: #f0f0ee;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+    .status-pill.ok { background: #e8f8ee; color: #058a3c; }
+    .status-pill.err { background: #fdecec; color: var(--danger); }
+
+    /* 打卡按鈕 */
+    .clock-btn {
+      width: 100%;
+      padding: 16px;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      border: none;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #ffffff;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+    .clock-btn:active { transform: scale(0.98); }
+    .clock-btn:disabled {
+      background: #cfcfcd;
+      color: #ffffff;
+      cursor: not-allowed;
+    }
+
+    .result-msg {
+      margin-top: 16px;
+      font-size: 14px;
+      line-height: 1.5;
+      min-height: 22px;
+    }
+    .result-msg.err { color: var(--danger); }
+    .result-msg.ok { color: #058a3c; font-weight: 500; }
+
+    /* 電腦版 / 未綁定提示 */
+    .notice-box {
+      padding: 18px;
+      border-radius: 12px;
+      background: #fff5f5;
+      color: var(--danger);
+      font-size: 14px;
+      line-height: 1.6;
+      margin-bottom: 16px;
+    }
+    .uid-box {
+      margin-top: 12px;
+      padding: 10px;
+      background: #f4f4f2;
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--text);
+      word-break: break-all;
+      user-select: all;
+    }
+
+    /* 出勤紀錄列表 */
+    .record-list {
+      text-align: left;
+    }
+    .record-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 4px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+    }
+    .record-item:last-child { border-bottom: none; }
+    .record-date { color: var(--muted); font-size: 13px; }
+    .record-time { font-variant-numeric: tabular-nums; font-weight: 600; margin-top: 2px; }
+    .badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+    }
+    .badge.in { background: #e8f8ee; color: #058a3c; }
+    .badge.out { background: #eef2ff; color: #3b5bdb; }
+    .empty-msg {
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+      padding: 24px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>總部打卡系統</h1>
+      <div id="userInfo" class="user-info">身分驗證中…</div>
+    </div>
+
+    <!-- 分頁按鈕 -->
+    <div class="tabs">
+      <button id="tabClock" class="tab-btn active" onclick="switchTab('clock')">打卡</button>
+      <button id="tabRecords" class="tab-btn" onclick="switchTab('records')">本月出勤紀錄</button>
+    </div>
+
+    <!-- 打卡分頁 -->
+    <div id="panelClock" class="card">
+      <div id="dateDisplay" class="date-display">----/--/--</div>
+      <div id="clockDisplay" class="clock-display">--:--:--</div>
+
+      <div id="pcWarning" class="notice-box hidden">
+        請使用手機版 LINE 開啟打卡
+      </div>
+
+      <div id="unboundWarning" class="notice-box hidden">
+        此帳號尚未綁定員工名單，請將下方 ID 傳給管理員建檔：
+        <div id="uidDisplay" class="uid-box"></div>
+      </div>
+
+      <div id="envStatus" class="status-pill">正在偵測環境…</div>
+
+      <button id="clockBtn" class="clock-btn" disabled onclick="handleClockIn()">
+        載入中…
+      </button>
+
+      <div id="resultMsg" class="result-msg"></div>
+    </div>
+
+    <!-- 本月出勤紀錄分頁 -->
+    <div id="panelRecords" class="card hidden">
+      <div id="recordList" class="record-list">
+        <div class="empty-msg">載入紀錄中…</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ====== 1. 請把這裡換成你的 LIFF ID ======
+    const LIFF_ID = "在這裡填入你的_LIFF_ID";
+    // 你的 Apps Script 部署網址（已幫你填好）
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbxAGbiGZX3wih3r440XoQBymr6uh_hiN9VJ-XTt-z_W7b8rEvP_OXemJWXynNtAHqR2/exec";
+
+    let userUid = "";
+    let currentIp = "";
+    let isMobile = false;
+    let isBound = false;
+    let todayCount = 0;
+
+    // 啟動電子鐘
+    function startClock() {
+      const update = () => {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, "0");
+        const d = String(now.getDate()).padStart(2, "0");
+        const hh = String(now.getHours()).padStart(2, "0");
+        const mm = String(now.getMinutes()).padStart(2, "0");
+        const ss = String(now.getSeconds()).padStart(2, "0");
+        document.getElementById("dateDisplay").textContent = `${y}-${m}-${d}`;
+        document.getElementById("clockDisplay").textContent = `${hh}:${mm}:${ss}`;
+      };
+      update();
+      setInterval(update, 1000);
+    }
+
+    // 判斷是否為手機裝置
+    function checkIsMobile() {
+      return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    }
+
+    // 切換分頁
+    function switchTab(tab) {
+      const isClock = tab === "clock";
+      document.getElementById("tabClock").classList.toggle("active", isClock);
+      document.getElementById("tabRecords").classList.toggle("active", !isClock);
+      document.getElementById("panelClock").classList.toggle("hidden", !isClock);
+      document.getElementById("panelRecords").classList.toggle("hidden", isClock);
+      if (!isClock && isBound) {
+        loadRecords();
+      }
+    }
+
+    // 取得外部 IP
+    async function fetchPublicIp() {
+      try {
+        const res = await fetch("https://api.ipify.org?format=json");
+        const data = await res.json();
+        currentIp = data.ip || "";
+      } catch (e) {
+        currentIp = "";
+      }
+    }
+
+    // 取得 GPS 經緯度
+    function getPosition() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) {
+          resolve(null);
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+          () => resolve(null),
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+        );
+      });
+    }
+
+    // 呼叫 GAS 後端
+    async function callGas(payload) {
+      const res = await fetch(GAS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    }
+
+    // 載入本月紀錄並判斷按鈕文字
+    async function loadRecords() {
+      const listEl = document.getElementById("recordList");
+      const res = await callGas({ action: "getRecords", uid: userUid });
+
+      if (!res.success) {
+        if (res.code === "UNBOUND") {
+          isBound = false;
+          document.getElementById("userInfo").textContent = "尚未綁定";
+          document.getElementById("unboundWarning").classList.remove("hidden");
+          document.getElementById("uidDisplay").textContent = userUid;
+          document.getElementById("clockBtn").disabled = true;
+          document.getElementById("clockBtn").textContent = "尚未綁定";
+          listEl.innerHTML = `<div class="empty-msg">請先完成帳號綁定</div>`;
+          return;
+        }
+        document.getElementById("userInfo").textContent = res.message || "載入失敗";
+        listEl.innerHTML = `<div class="empty-msg">${res.message || "無法載入紀錄"}</div>`;
+        return;
+      }
+
+      isBound = true;
+      document.getElementById("userInfo").textContent = `${res.employee.dept}｜${res.employee.name}`;
+
+      const records = res.records || [];
+      const todayStr = document.getElementById("dateDisplay").textContent;
+      todayCount = records.filter(r => r.date === todayStr).length;
+
+      updateClockButtonLabel();
+
+      if (records.length === 0) {
+        listEl.innerHTML = `<div class="empty-msg">本月尚無打卡紀錄</div>`;
+        return;
+      }
+
+      listEl.innerHTML = records.map(r => `
+        <div class="record-item">
+          <div>
+            <div class="record-date">${r.date}</div>
+            <div class="record-time">${r.time}</div>
+          </div>
+          <span class="badge ${r.action === "上班" ? "in" : "out"}">${r.action}</span>
+        </div>
+      `).join("");
+    }
+
+    function updateClockButtonLabel() {
+      const btn = document.getElementById("clockBtn");
+      if (!isMobile || !isBound) return;
+      btn.disabled = false;
+      btn.textContent = todayCount % 2 === 0 ? "上班打卡" : "下班打卡";
+    }
+
+    // 執行打卡
+    async function handleClockIn() {
+      const btn = document.getElementById("clockBtn");
+      const msgEl = document.getElementById("resultMsg");
+      const statusEl = document.getElementById("envStatus");
+
+      if (!isMobile) {
+        msgEl.className = "result-msg err";
+        msgEl.textContent = "請使用手機版 LINE 開啟打卡";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "驗證位置與網路中…";
+      msgEl.textContent = "";
+
+      await fetchPublicIp();
+      const pos = await getPosition();
+
+      const payload = {
+        action: "clockIn",
+        uid: userUid,
+        ip: currentIp,
+        lat: pos ? pos.lat : null,
+        lng: pos ? pos.lng : null
+      };
+
+      const res = await callGas(payload);
+
+      if (res.success) {
+        statusEl.className = "status-pill ok";
+        statusEl.textContent = "驗證通過";
+        msgEl.className = "result-msg ok";
+        msgEl.textContent = `${res.message}（${res.record.time}）`;
+        await loadRecords();
+      } else {
+        statusEl.className = "status-pill err";
+        statusEl.textContent = "無法打卡";
+        msgEl.className = "result-msg err";
+        msgEl.textContent = res.message || "打卡失敗";
+        updateClockButtonLabel();
+      }
+    }
+
+    // 初始化
+    async function init() {
+      startClock();
+      isMobile = checkIsMobile();
+
+      if (!isMobile) {
+        document.getElementById("pcWarning").classList.remove("hidden");
+        document.getElementById("clockBtn").disabled = true;
+        document.getElementById("clockBtn").textContent = "僅限手機版打卡";
+        document.getElementById("envStatus").className = "status-pill err";
+        document.getElementById("envStatus").textContent = "偵測為電腦裝置";
+      } else {
+        document.getElementById("envStatus").textContent = "手機裝置已就緒";
+      }
+
+      try {
+        await liff.init({ liffId: LIFF_ID });
+        if (!liff.isLoggedIn()) {
+          liff.login();
+          return;
+        }
+        const profile = await liff.getProfile();
+        userUid = profile.userId;
+
+        await fetchPublicIp();
+        await loadRecords();
+      } catch (err) {
+        document.getElementById("userInfo").textContent = "LIFF 初始化失敗，請確認 LIFF ID 與網址設定";
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
