@@ -4,65 +4,72 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>總部打卡系統</title>
-  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
   <style>
     :root {
       --bg: #f6f7f9;
       --card: #ffffff;
-      --text: #1f2328;
-      --muted: #656d76;
-      --line: #d8dee4;
-      --primary: #06c755;
-      --primary-hover: #05b34c;
-      --danger-bg: #fff1f0;
-      --danger-text: #cf1322;
-      --warn-bg: #fffbe6;
-      --warn-text: #ad6800;
-      --ok-bg: #f6ffed;
-      --ok-text: #237804;
+      --text: #18181b;
+      --muted: #71717a;
+      --border: #e4e4e7;
+      --primary: #18181b;
+      --primary-text: #ffffff;
+      --ok-bg: #dcfce7;
+      --ok-text: #166534;
+      --fail-bg: #fee2e2;
+      --fail-text: #991b1b;
+      --pending-bg: #f4f4f5;
+      --pending-text: #52525b;
+      --work-bg: #e0f2fe;
+      --work-text: #075985;
+      --off-bg: #f3e8ff;
+      --off-text: #6b21a8;
     }
 
     * {
       box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
     }
 
     body {
       margin: 0;
-      padding: 20px 14px;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      padding: 20px 16px 40px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
       background: var(--bg);
       color: var(--text);
+      line-height: 1.5;
     }
 
     .container {
-      max-width: 460px;
+      max-width: 440px;
       margin: 0 auto;
     }
 
     .header {
       text-align: center;
-      margin-bottom: 14px;
+      margin-bottom: 16px;
     }
 
     .title {
+      margin: 0;
       font-size: 20px;
       font-weight: 700;
-      margin: 0 0 6px;
+      letter-spacing: 0.2px;
     }
 
-    .status-banner {
-      font-size: 13px;
+    .subtitle {
+      margin-top: 4px;
+      font-size: 12px;
       color: var(--muted);
-      min-height: 20px;
-      word-break: break-word;
     }
 
     .tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      background: #e5e8ec;
+      gap: 6px;
+      background: #e4e4e7;
       padding: 4px;
-      border-radius: 10px;
+      border-radius: 12px;
       margin-bottom: 14px;
     }
 
@@ -70,11 +77,12 @@
       border: none;
       background: transparent;
       padding: 9px 12px;
-      border-radius: 8px;
+      border-radius: 9px;
       font-size: 14px;
       font-weight: 600;
-      color: var(--muted);
+      color: #52525b;
       cursor: pointer;
+      transition: all 0.15s ease;
     }
 
     .tab-btn.active {
@@ -85,124 +93,237 @@
 
     .card {
       background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 14px;
-      padding: 20px;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-    }
-
-    .date-text {
-      text-align: center;
-      font-size: 14px;
-      color: var(--muted);
-      margin-bottom: 4px;
-    }
-
-    .clock-text {
-      text-align: center;
-      font-size: 36px;
-      font-weight: 700;
-      letter-spacing: 1px;
-      margin-bottom: 16px;
-      font-variant-numeric: tabular-nums;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
     }
 
     .user-box {
-      background: #f8f9fa;
-      border: 1px solid #eceff2;
-      border-radius: 10px;
-      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
       margin-bottom: 14px;
-      font-size: 14px;
+      gap: 10px;
     }
 
-    .uid-row {
-      margin-top: 8px;
-      padding-top: 8px;
-      border-top: 1px dashed var(--line);
+    .user-name {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .user-meta {
       font-size: 12px;
       color: var(--muted);
-      word-break: break-all;
+      margin-top: 2px;
     }
 
-    .copy-btn {
-      margin-top: 8px;
+    .clock-box {
+      text-align: center;
+      padding: 8px 0 14px;
+    }
+
+    .clock-time {
+      font-size: 32px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.5px;
+    }
+
+    .clock-date {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .pills {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .pill {
+      padding: 9px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+      background: var(--pending-bg);
+      color: var(--pending-text);
+    }
+
+    .pill.ok {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+    }
+
+    .pill.fail {
+      background: var(--fail-bg);
+      color: var(--fail-text);
+    }
+
+    .recheck-row {
+      min-height: 22px;
+      text-align: right;
+      margin-bottom: 12px;
+    }
+
+    .recheck-link {
+      display: none;
+      background: none;
       border: none;
-      background: var(--primary);
-      color: #fff;
-      padding: 6px 12px;
-      border-radius: 6px;
+      padding: 0;
       font-size: 12px;
+      color: var(--muted);
+      text-decoration: underline;
+      cursor: pointer;
+    }
+
+    .recheck-link.visible {
+      display: inline;
+    }
+
+    .recheck-link:hover {
+      color: var(--text);
+    }
+
+    .checkin-btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 16px;
+      font-weight: 700;
+      background: var(--primary);
+      color: var(--primary-text);
+      cursor: pointer;
+      transition: opacity 0.15s ease, transform 0.05s ease;
+    }
+
+    .checkin-btn:active:not(:disabled) {
+      transform: scale(0.99);
+    }
+
+    .checkin-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .feedback {
+      margin-top: 12px;
+      font-size: 13px;
+      text-align: center;
+      min-height: 20px;
+      color: var(--muted);
+    }
+
+    .feedback.ok {
+      color: var(--ok-text);
+      font-weight: 600;
+    }
+
+    .feedback.fail {
+      color: var(--fail-text);
+      font-weight: 600;
+    }
+
+    /* 未綁定／未啟用狀態 */
+    .notice-box {
+      text-align: center;
+      padding: 8px 0;
+    }
+
+    .notice-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .notice-desc {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    .uid-box {
+      background: #f4f4f5;
+      border: 1px dashed #d4d4d8;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      word-break: break-all;
+      margin-bottom: 12px;
+    }
+
+    .secondary-btn {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
     }
 
-    .copy-btn:hover {
-      background: var(--primary-hover);
-    }
-
-    .check-list {
+    /* 本月出勤紀錄頁 */
+    .records-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
       font-size: 13px;
       color: var(--muted);
-      margin-bottom: 16px;
-      line-height: 1.6;
     }
 
-    .alert {
-      padding: 10px 12px;
-      border-radius: 8px;
-      font-size: 13px;
-      margin-bottom: 12px;
-      line-height: 1.5;
-    }
-
-    .alert-danger {
-      background: var(--danger-bg);
-      color: var(--danger-text);
-      border: 1px solid #ffa39e;
-    }
-
-    .alert-warn {
-      background: var(--warn-bg);
-      color: var(--warn-text);
-      border: 1px solid #ffe58f;
-    }
-
-    .alert-ok {
-      background: var(--ok-bg);
-      color: var(--ok-text);
-      border: 1px solid #b7eb8f;
-    }
-
-    .action-btn {
-      width: 100%;
-      padding: 13px;
-      font-size: 15px;
-      font-weight: 700;
-      border: none;
-      border-radius: 10px;
-      background: var(--primary);
-      color: #fff;
-      cursor: pointer;
-    }
-
-    .action-btn:hover:not(:disabled) {
-      background: var(--primary-hover);
-    }
-
-    .action-btn:disabled {
-      background: #c5ccd4;
-      cursor: not-allowed;
+    .record-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
 
     .record-item {
-      border-bottom: 1px solid #eef1f4;
-      padding: 10px 0;
-      font-size: 13px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 12px;
+      border: 1px solid #f0f0f2;
+      border-radius: 10px;
+      background: #fafafa;
     }
 
-    .record-item:last-child {
-      border-bottom: none;
+    .record-time {
+      font-size: 14px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .badge.work {
+      background: var(--work-bg);
+      color: var(--work-text);
+    }
+
+    .badge.off {
+      background: var(--off-bg);
+      color: var(--off-text);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 28px 12px;
+      font-size: 13px;
+      color: var(--muted);
     }
 
     .hidden {
@@ -214,7 +335,7 @@
   <div class="container">
     <div class="header">
       <h1 class="title">總部打卡系統</h1>
-      <div id="statusBanner" class="status-banner">系統初始化中...</div>
+      <div id="liffStatus" class="subtitle">正在初始化...</div>
     </div>
 
     <div class="tabs">
@@ -222,74 +343,400 @@
       <button id="tabRecords" class="tab-btn" type="button" onclick="switchTab('records')">本月出勤紀錄</button>
     </div>
 
-    <!-- 打卡頁 -->
+    <!-- 分頁 1：打卡 -->
     <div id="panelCheckin" class="card">
-      <div id="dateText" class="date-text">----/--/--</div>
-      <div id="clockText" class="clock-text">--:--:--</div>
+      <div id="loadingView" class="empty-state">正在驗證身分與環境...</div>
 
-      <div id="userBox" class="user-box">尚未取得使用者資訊</div>
-
-      <div id="checkList" class="check-list">
-        <div>網路 IP：<span id="ipStatus">偵測中...</span></div>
-        <div>定位範圍：<span id="geoStatus">定位取得中...</span></div>
+      <div id="unboundView" class="notice-box hidden">
+        <div id="unboundTitle" class="notice-title">此帳號尚未綁定</div>
+        <div id="unboundDesc" class="notice-desc">請將下方 LINE UID 提供給行政人員建檔後再重新開啟。</div>
+        <div id="uidDisplay" class="uid-box">-</div>
+        <button class="secondary-btn" type="button" onclick="copyUid()">複製 LINE UID</button>
       </div>
 
-      <div id="messageBox"></div>
+      <div id="activeView" class="hidden">
+        <div class="user-box">
+          <div>
+            <div id="userName" class="user-name">-</div>
+            <div id="userMeta" class="user-meta">-</div>
+          </div>
+        </div>
 
-      <button id="checkinBtn" class="action-btn" type="button" onclick="handleCheckin()" disabled>
-        載入中...
-      </button>
+        <div class="clock-box">
+          <div id="clockTime" class="clock-time">--:--:--</div>
+          <div id="clockDate" class="clock-date">----/--/--</div>
+        </div>
+
+        <div class="pills">
+          <div id="ipPill" class="pill">● 網路：偵測中</div>
+          <div id="gpsPill" class="pill">● 定位：偵測中</div>
+        </div>
+
+        <div class="recheck-row">
+          <button id="recheckLink" class="recheck-link" type="button" onclick="runEnvironmentCheck()">重新偵測</button>
+        </div>
+
+        <button id="checkinBtn" class="checkin-btn" type="button" onclick="handleCheckin()" disabled>
+          立即打卡
+        </button>
+
+        <div id="feedbackMsg" class="feedback"></div>
+      </div>
     </div>
 
-    <!-- 本月出勤紀錄頁 -->
+    <!-- 分頁 2：本月出勤紀錄 -->
     <div id="panelRecords" class="card hidden">
-      <div id="recordsList">尚未載入紀錄</div>
+      <div class="records-header">
+        <span id="recordsSummary">本月共 0 筆</span>
+        <button class="recheck-link visible" type="button" onclick="loadRecords(true)">重新整理</button>
+      </div>
+      <div id="recordList" class="record-list">
+        <div class="empty-state">尚未載入紀錄</div>
+      </div>
     </div>
   </div>
 
   <script>
-    // ====== 設定區 ======
+    // ====== 系統參數 ======
     const LIFF_ID = "2013241697-pYzxAHY6";
-    const REDIRECT_URI = "https://chanyeemd.github.io/checkinmaster/";
     const GAS_URL = "https://script.google.com/macros/s/AKfycbxAGbiGZX3wih3r440XoQBymr6uh_hiN9VJ-XTt-z_W7b8rEvP_OXemJWXynNtAHqR2/exec";
-    const ALLOWED_IP = "118.163.252.222";
-    const MAX_DISTANCE_METERS = 1000;
 
-    // 總部座標（依設定集經緯度設定）
+    const ALLOWED_IP = "118.163.252.222";
     const HQ_LAT = 23.478976184536734;
     const HQ_LNG = 120.46318714475196;
+    const MAX_DISTANCE_METERS = 1000;
+    const COOLDOWN_SECONDS = 300;
 
-    // ====== 狀態變數 ======
+    // ====== 狀態 ======
     let currentUid = "";
     let currentUser = null;
-    let currentIp = "";
-    let ipMatched = false;
-    let currentCoords = null;
-    let isMobile = false;
-    let recordsLoadedForUid = "";
+    let envState = {
+      ipChecking: true,
+      gpsChecking: true,
+      ipOk: false,
+      gpsOk: false,
+      ip: "",
+      lat: null,
+      lng: null,
+      distanceMeters: null
+    };
+    let isSubmitting = false;
+    let cooldownTimer = null;
 
-    function isActiveStatus(status) {
-      return status === "啟用" || status === "在職";
+    // ====== 初始化 ======
+    window.addEventListener("DOMContentLoaded", async () => {
+      startClock();
+      await initApp();
+    });
+
+    function startClock() {
+      const renderNow = () => {
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        const y = now.getFullYear();
+        const m = pad(now.getMonth() + 1);
+        const d = pad(now.getDate());
+        const hh = pad(now.getHours());
+        const mm = pad(now.getMinutes());
+        const ss = pad(now.getSeconds());
+        document.getElementById("clockDate").textContent = `${y}/${m}/${d}`;
+        document.getElementById("clockTime").textContent = `${hh}:${mm}:${ss}`;
+      };
+      renderNow();
+      setInterval(renderNow, 1000);
     }
 
-    // ====== 時鐘更新 ======
-    function updateClock() {
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, "0");
-      const d = String(now.getDate()).padStart(2, "0");
-      const hh = String(now.getHours()).padStart(2, "0");
-      const mm = String(now.getMinutes()).padStart(2, "0");
-      const ss = String(now.getSeconds()).padStart(2, "0");
+    async function initApp() {
+      try {
+        await liff.init({ liffId: LIFF_ID });
+        document.getElementById("liffStatus").textContent = "LIFF 連線正常";
 
-      document.getElementById("dateText").textContent = `${y}-${m}-${d}`;
-      document.getElementById("clockText").textContent = `${hh}:${mm}:${ss}`;
+        if (!liff.isLoggedIn()) {
+          liff.login();
+          return;
+        }
+
+        const profile = await liff.getProfile();
+        currentUid = profile.userId || "";
+        if (!currentUid) {
+          showNotice("無法取得帳號資訊", "請重新開啟畫面或洽管理員。", "-");
+          return;
+        }
+
+        // 先平行查身分與環境，加速首屏
+        const [userRes] = await Promise.all([
+          fetch(`${GAS_URL}?action=checkUser&uid=${encodeURIComponent(currentUid)}`).then((r) => r.json()),
+          runEnvironmentCheck()
+        ]);
+
+        document.getElementById("loadingView").classList.add("hidden");
+
+        if (!userRes.ok || !userRes.user) {
+          const isInactive = userRes.reason === "inactive";
+          showNotice(
+            isInactive ? "帳號尚未啟用" : "此帳號尚未綁定",
+            isInactive
+              ? "您的員工帳號目前非啟用狀態，請洽行政人員確認。"
+              : "請將下方 LINE UID 提供給行政人員建檔後再重新開啟。",
+            currentUid
+          );
+          return;
+        }
+
+        currentUser = userRes.user;
+        document.getElementById("userName").textContent = currentUser.name || "同仁";
+        const deptText = currentUser.department ? `${currentUser.department} · ` : "";
+        const empText = currentUser.empId ? `工號 ${currentUser.empId}` : "";
+        document.getElementById("userMeta").textContent = `${deptText}${empText}` || "總部同仁";
+
+        document.getElementById("activeView").classList.remove("hidden");
+        startCooldownCountdown();
+        syncCheckinButton();
+      } catch (err) {
+        document.getElementById("liffStatus").textContent = "初始化異常";
+        document.getElementById("loadingView").textContent = "載入失敗，請重新整理再試。";
+      }
     }
 
-    setInterval(updateClock, 1000);
-    updateClock();
+    function showNotice(title, desc, uid) {
+      document.getElementById("loadingView").classList.add("hidden");
+      document.getElementById("activeView").classList.add("hidden");
+      document.getElementById("unboundTitle").textContent = title;
+      document.getElementById("unboundDesc").textContent = desc;
+      document.getElementById("uidDisplay").textContent = uid || "-";
+      document.getElementById("unboundView").classList.remove("hidden");
+    }
 
-    // ====== 分頁切換 ======
+    async function copyUid() {
+      if (!currentUid) return;
+      try {
+        await navigator.clipboard.writeText(currentUid);
+        alert("已複製 LINE UID");
+      } catch (_) {
+        const el = document.getElementById("uidDisplay");
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        document.execCommand("copy");
+        alert("已複製 LINE UID");
+      }
+    }
+
+    // ====== 網路與定位偵測（不外顯 IP 與距離） ======
+    async function runEnvironmentCheck() {
+      envState.ipChecking = true;
+      envState.gpsChecking = true;
+      renderPills();
+
+      const ipTask = detectIp().then((ip) => {
+        envState.ip = ip || "";
+        envState.ipOk = Boolean(ip) && ip === ALLOWED_IP;
+        envState.ipChecking = false;
+        renderPills();
+        syncCheckinButton();
+      });
+
+      const gpsTask = detectGps().then((coords) => {
+        if (coords) {
+          envState.lat = coords.lat;
+          envState.lng = coords.lng;
+          const dist = calcDistanceMeters(coords.lat, coords.lng, HQ_LAT, HQ_LNG);
+          envState.distanceMeters = dist;
+          envState.gpsOk = dist <= MAX_DISTANCE_METERS;
+        } else {
+          envState.lat = null;
+          envState.lng = null;
+          envState.distanceMeters = null;
+          envState.gpsOk = false;
+        }
+        envState.gpsChecking = false;
+        renderPills();
+        syncCheckinButton();
+      });
+
+      await Promise.all([ipTask, gpsTask]);
+    }
+
+    async function detectIp() {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 4500);
+      try {
+        const res = await fetch("https://api.ipify.org?format=json", { signal: controller.signal });
+        const data = await res.json();
+        return String(data.ip || "").trim();
+      } catch (_) {
+        return "";
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    function detectGps() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) {
+          resolve(null);
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            resolve({
+              lat: pos.coords.latitude,
+              lng: pos.coords.longitude
+            });
+          },
+          () => resolve(null),
+          {
+            enableHighAccuracy: true,
+            timeout: 7000,
+            maximumAge: 15000
+          }
+        );
+      });
+    }
+
+    function renderPills() {
+      const ipEl = document.getElementById("ipPill");
+      const gpsEl = document.getElementById("gpsPill");
+      const recheckLink = document.getElementById("recheckLink");
+
+      if (envState.ipChecking) {
+        ipEl.className = "pill";
+        ipEl.textContent = "● 網路：偵測中";
+      } else {
+        ipEl.className = `pill ${envState.ipOk ? "ok" : "fail"}`;
+        ipEl.textContent = envState.ipOk ? "● 網路：符合" : "● 網路：未符合";
+      }
+
+      if (envState.gpsChecking) {
+        gpsEl.className = "pill";
+        gpsEl.textContent = "● 定位：偵測中";
+      } else {
+        gpsEl.className = `pill ${envState.gpsOk ? "ok" : "fail"}`;
+        gpsEl.textContent = envState.gpsOk ? "● 定位：符合" : "● 定位：未符合";
+      }
+
+      const anyFailed =
+        (!envState.ipChecking && !envState.ipOk) ||
+        (!envState.gpsChecking && !envState.gpsOk);
+      recheckLink.classList.toggle("visible", anyFailed);
+    }
+
+    // ====== 5 分鐘冷卻 ======
+    function getCooldownKey() {
+      return `checkin_cooldown_until_${currentUid || "guest"}`;
+    }
+
+    function setCooldownSeconds(seconds) {
+      const sec = Math.max(0, Number(seconds) || 0);
+      const until = Date.now() + sec * 1000;
+      localStorage.setItem(getCooldownKey(), String(until));
+      startCooldownCountdown();
+    }
+
+    function getRemainingCooldownSeconds() {
+      const raw = Number(localStorage.getItem(getCooldownKey()) || 0);
+      if (!raw) return 0;
+      const diff = Math.ceil((raw - Date.now()) / 1000);
+      return diff > 0 ? diff : 0;
+    }
+
+    function startCooldownCountdown() {
+      if (cooldownTimer) {
+        clearInterval(cooldownTimer);
+        cooldownTimer = null;
+      }
+      syncCheckinButton();
+      cooldownTimer = setInterval(() => {
+        syncCheckinButton();
+      }, 1000);
+    }
+
+    function syncCheckinButton() {
+      const btn = document.getElementById("checkinBtn");
+      if (!btn) return;
+
+      const remaining = getRemainingCooldownSeconds();
+      const checking = envState.ipChecking || envState.gpsChecking;
+      const ready = envState.ipOk && envState.gpsOk;
+
+      if (isSubmitting) {
+        btn.disabled = true;
+        btn.textContent = "打卡寫入中...";
+        return;
+      }
+
+      if (remaining > 0) {
+        const mm = String(Math.floor(remaining / 60)).padStart(2, "0");
+        const ss = String(remaining % 60).padStart(2, "0");
+        btn.disabled = true;
+        btn.textContent = `冷卻中（${mm}:${ss}）`;
+        return;
+      }
+
+      btn.textContent = "立即打卡";
+      btn.disabled = checking || !ready || !currentUser;
+    }
+
+    // ====== 執行打卡 ======
+    async function handleCheckin() {
+      if (isSubmitting || !currentUser) return;
+      if (getRemainingCooldownSeconds() > 0) return;
+
+      if (!envState.ipOk || !envState.gpsOk) {
+        setFeedback("請確認網路與定位皆為「符合」後再打卡", "fail");
+        return;
+      }
+
+      isSubmitting = true;
+      setFeedback("", "");
+      syncCheckinButton();
+
+      try {
+        const payload = {
+          action: "checkin",
+          uid: currentUid,
+          empId: currentUser.empId || "",
+          name: currentUser.name || "",
+          ip: envState.ip,
+          lat: envState.lat,
+          lng: envState.lng,
+          distanceMeters: envState.distanceMeters
+        };
+
+        const res = await fetch(GAS_URL, {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+
+        if (data.ok) {
+          setCooldownSeconds(data.cooldownSeconds || COOLDOWN_SECONDS);
+          setFeedback(data.message || `${data.workType || ""}打卡完成（${data.time || ""}）`, "ok");
+          // 若紀錄頁曾載入過，順便更新快取狀態
+          loadRecords(false);
+        } else {
+          if (data.reason === "cooldown" && data.remainingSeconds) {
+            setCooldownSeconds(data.remainingSeconds);
+          }
+          setFeedback(data.message || "打卡未完成，請稍後再試", "fail");
+        }
+      } catch (_) {
+        setFeedback("連線逾時，請稍後再試", "fail");
+      } finally {
+        isSubmitting = false;
+        syncCheckinButton();
+      }
+    }
+
+    function setFeedback(text, type) {
+      const el = document.getElementById("feedbackMsg");
+      el.textContent = text;
+      el.className = `feedback ${type || ""}`.trim();
+    }
+
+    // ====== 分頁切換與本月出勤紀錄 ======
     function switchTab(tab) {
       const isCheckin = tab === "checkin";
       document.getElementById("tabCheckin").classList.toggle("active", isCheckin);
@@ -297,77 +744,53 @@
       document.getElementById("panelCheckin").classList.toggle("hidden", !isCheckin);
       document.getElementById("panelRecords").classList.toggle("hidden", isCheckin);
 
-      if (!isCheckin && currentUid && recordsLoadedForUid !== currentUid) {
-        loadRecords();
+      if (!isCheckin) {
+        loadRecords(true);
       }
     }
 
-    // ====== 顯示訊息 ======
-    function setMessage(type, html) {
-      const box = document.getElementById("messageBox");
-      if (!html) {
-        box.innerHTML = "";
+    async function loadRecords(showLoading) {
+      const listEl = document.getElementById("recordList");
+      const summaryEl = document.getElementById("recordsSummary");
+
+      if (!currentUid) {
+        listEl.innerHTML = `<div class="empty-state">尚未取得帳號資訊</div>`;
         return;
       }
-      const cls = type === "error" ? "alert-danger" : type === "warn" ? "alert-warn" : "alert-ok";
-      box.innerHTML = `<div class="alert ${cls}">${html}</div>`;
-    }
 
-    // ====== 顯示已綁定員工資訊 ======
-    function renderBoundUser(user) {
-      document.getElementById("userBox").innerHTML = `
-        <div><strong>${escapeHtml(user.department)}</strong>｜${escapeHtml(user.name)}</div>
-        <div style="font-size:12px; color:#656d76; margin-top:4px;">狀態：${escapeHtml(user.status)}</div>
-      `;
-    }
-
-    // ====== 顯示尚未綁定 + UID + 複製 ======
-    function renderUnboundWithUid(uid, reasonText = "目前尚未綁定") {
-      document.getElementById("userBox").innerHTML = `
-        <div style="font-weight:700; color:#cf1322;">${escapeHtml(reasonText)}</div>
-        <div class="uid-row">
-          <div>LINE UID：</div>
-          <div id="uidValue" style="color:#1f2328; font-weight:600; margin-top:2px;">${escapeHtml(uid || "尚未取得 UID")}</div>
-          ${uid ? `<button class="copy-btn" type="button" onclick="copyUid('${escapeJs(uid)}')">複製 UID</button>` : ""}
-        </div>
-      `;
-    }
-
-    function copyUid(uid) {
-      if (!uid) return;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(uid)
-          .then(() => alert("已複製 UID：\n" + uid))
-          .catch(() => prompt("請手動複製以下 UID：", uid));
-      } else {
-        prompt("請手動複製以下 UID：", uid);
+      if (showLoading) {
+        listEl.innerHTML = `<div class="empty-state">正在查詢本月紀錄...</div>`;
       }
-    }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    }
-
-    function escapeJs(str) {
-      return String(str).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-    }
-
-    // ====== 帶逾時的 fetch 輔助 ======
-    async function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        return await fetch(url, { ...options, signal: controller.signal });
-      } finally {
-        clearTimeout(timer);
+        const res = await fetch(`${GAS_URL}?action=records&uid=${encodeURIComponent(currentUid)}`);
+        const data = await res.json();
+        const rows = Array.isArray(data.records) ? data.records : [];
+
+        summaryEl.textContent = `本月共 ${rows.length} 筆`;
+
+        if (rows.length === 0) {
+          listEl.innerHTML = `<div class="empty-state">本月尚無打卡紀錄</div>`;
+          return;
+        }
+
+        listEl.innerHTML = rows.map((r) => {
+          const isOff = r.type === "下班";
+          const badgeClass = isOff ? "badge off" : "badge work";
+          const label = isOff ? "下班" : "上班";
+          const timeText = r.timestamp || r.date || "";
+          return `
+            <div class="record-item">
+              <div class="record-time">${escapeHtml(timeText)}</div>
+              <span class="${badgeClass}">${label}</span>
+            </div>
+          `;
+        }).join("");
+      } catch (_) {
+        listEl.innerHTML = `<div class="empty-state">查詢失敗，請點選重新整理</div>`;
       }
     }
 
-    // ====== 距離計算（Haversine 公式，單位：公尺） ======
     function calcDistanceMeters(lat1, lng1, lat2, lng2) {
       const toRad = (deg) => (deg * Math.PI) / 180;
       const R = 6371000;
@@ -378,275 +801,16 @@
         Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
         Math.sin(dLng / 2) * Math.sin(dLng / 2);
       const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      return Math.round(R * c);
+      return R * c;
     }
 
-    // ====== 取得公開 IP ======
-    async function checkIp() {
-      const el = document.getElementById("ipStatus");
-      try {
-        const res = await fetchWithTimeout("https://api.ipify.org?format=json", {}, 4000);
-        const data = await res.json();
-        currentIp = (data.ip || "").trim();
-        ipMatched = currentIp === ALLOWED_IP;
-        el.textContent = ipMatched
-          ? `${currentIp}（符合總部白名單）`
-          : `${currentIp || "未知"}（非總部固定 IP）`;
-      } catch (e) {
-        ipMatched = false;
-        el.textContent = "無法取得 IP";
-      }
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
-
-    // ====== 取得 GPS 定位 ======
-    function requestLocation(maxAgeMs = 30000) {
-      return new Promise((resolve) => {
-        const el = document.getElementById("geoStatus");
-        if (!navigator.geolocation) {
-          el.textContent = "裝置不支援定位";
-          resolve(null);
-          return;
-        }
-        el.textContent = "定位取得中...";
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            const lat = pos.coords.latitude;
-            const lng = pos.coords.longitude;
-            const dist = calcDistanceMeters(lat, lng, HQ_LAT, HQ_LNG);
-            currentCoords = { lat, lng, distanceMeters: dist };
-            el.textContent = dist <= MAX_DISTANCE_METERS
-              ? `距離總部約 ${dist} 公尺（範圍內）`
-              : `距離總部約 ${dist} 公尺（超出 1 公里限制）`;
-            resolve(currentCoords);
-          },
-          (err) => {
-            el.textContent = `定位失敗（${err.message || "請確認已開啟定位權限"}）`;
-            resolve(null);
-          },
-          { enableHighAccuracy: false, timeout: 6000, maximumAge: maxAgeMs }
-        );
-      });
-    }
-
-    // ====== 查詢員工綁定狀態（呼叫 GAS） ======
-    async function verifyEmployee(uid) {
-      const res = await fetchWithTimeout(
-        `${GAS_URL}?action=checkUser&uid=${encodeURIComponent(uid)}`,
-        {},
-        7000
-      );
-      return await res.json();
-    }
-
-    // ====== 查詢本月出勤紀錄（呼叫 GAS） ======
-   async function loadRecords() {
-      const listEl = document.getElementById("recordsList");
-      if (!currentUid) {
-        listEl.innerHTML = "尚未取得使用者身分，無法查詢紀錄。";
-        return;
-      }
-      listEl.innerHTML = "查詢本月紀錄中...";
-      try {
-        const res = await fetchWithTimeout(
-          `${GAS_URL}?action=records&uid=${encodeURIComponent(currentUid)}`,
-          {},
-          8000
-        );
-        if (!res.ok) {
-          listEl.innerHTML = `查詢失敗（HTTP ${res.status}）`;
-          return;
-        }
-        const data = await res.json();
-        if (!data || data.ok === false) {
-          listEl.innerHTML = `查詢失敗：${escapeHtml((data && data.message) || "後端未回傳成功")}`;
-          return;
-        }
-        const rows = Array.isArray(data.records) ? data.records : [];
-        if (rows.length === 0) {
-          listEl.innerHTML = "本月尚無出勤紀錄。";
-          return;
-        }
-        recordsLoadedForUid = currentUid;
-        listEl.innerHTML = rows.map((r) => `
-          <div class="record-item">
-            <div><strong>${escapeHtml(r.type || r["動作"] || "打卡")}</strong>｜${escapeHtml(r.timestamp || r["伺服器時間"] || r.date || "")}</div>
-            <div style="color:#656d76;">IP：${escapeHtml(r.ip || r["來源IP"] || "-")}｜距離：${escapeHtml(String(r.distance ?? r["距離(公尺)"] ?? "-"))}m</div>
-          </div>
-        `).join("");
-      } catch (e) {
-        const errMsg = e && e.name === "AbortError" ? "連線逾時" : (e && e.message) || String(e);
-        listEl.innerHTML = `查詢出勤紀錄失敗：${escapeHtml(errMsg)}`;
-      }
-    }
-
-    // ====== 執行打卡 ======
-    async function handleCheckin() {
-      const btn = document.getElementById("checkinBtn");
-      setMessage("", "");
-
-      if (!isMobile) {
-        setMessage("error", "請使用手機版 LINE 開啟打卡");
-        return;
-      }
-
-      if (!currentUser || !isActiveStatus(currentUser.status)) {
-        renderUnboundWithUid(currentUid, "目前尚未綁定");
-        setMessage("warn", "您的帳號尚未綁定或非啟用狀態，請複製上方 UID 交由管理員建檔。");
-        return;
-      }
-
-      btn.disabled = true;
-      btn.textContent = "打卡中...";
-
-      // 若尚未取得 IP 或定位才補抓，避免每次打卡重複等
-      const tasks = [];
-      if (!currentIp) tasks.push(checkIp());
-      if (!currentCoords) tasks.push(requestLocation(15000));
-      if (tasks.length > 0) await Promise.all(tasks);
-
-      if (!ipMatched) {
-        btn.disabled = false;
-        btn.textContent = "立即打卡";
-        setMessage("error", `目前網路 IP（${currentIp || "未知"}）不在總部白名單內，無法打卡。`);
-        return;
-      }
-
-      if (!currentCoords || currentCoords.distanceMeters > MAX_DISTANCE_METERS) {
-        btn.disabled = false;
-        btn.textContent = "立即打卡";
-        setMessage("error", "你的位置不在指定區域（需在總部半徑 1 公里內且開啟定位）。");
-        return;
-      }
-
-      try {
-        const res = await fetchWithTimeout(GAS_URL, {
-          method: "POST",
-          headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({
-            action: "checkin",
-            uid: currentUid,
-            empId: currentUser.empId || "",
-            name: currentUser.name || "",
-            department: currentUser.department || "",
-            ip: currentIp,
-            lat: currentCoords.lat,
-            lng: currentCoords.lng,
-            distanceMeters: currentCoords.distanceMeters,
-            clientTime: new Date().toISOString()
-          })
-        }, 8000);
-        const result = await res.json();
-
-        if (result.ok) {
-          recordsLoadedForUid = ""; // 讓下次切到出勤紀錄分頁時重新抓最新一筆
-          setMessage("ok", `打卡成功（${escapeHtml(result.time || "已記錄")}）`);
-        } else {
-          setMessage("error", escapeHtml(result.message || "打卡寫入失敗"));
-        }
-      } catch (e) {
-        setMessage("error", "連線後端失敗或逾時，請稍後再試。");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "立即打卡";
-      }
-    }
-
-    // ====== 主初始化流程 ======
-    async function init() {
-      const banner = document.getElementById("statusBanner");
-      const btn = document.getElementById("checkinBtn");
-
-      try {
-        await liff.init({ liffId: LIFF_ID });
-
-        const os = liff.getOS();
-        isMobile = os === "ios" || os === "android";
-
-        if (!isMobile) {
-          banner.textContent = "偵測為電腦裝置";
-          document.getElementById("userBox").innerHTML = "請使用手機版 LINE 開啟打卡";
-          btn.textContent = "僅限手機版打卡";
-          btn.disabled = true;
-          setMessage("error", "請使用手機版 LINE 開啟打卡");
-          return;
-        }
-
-        if (!liff.isLoggedIn()) {
-          banner.textContent = "前往 LINE 登入驗證...";
-          liff.login({ redirectUri: REDIRECT_URI });
-          return;
-        }
-
-        const profile = await liff.getProfile();
-        currentUid = profile.userId || "";
-        banner.textContent = "LIFF 連線正常";
-
-        // 先用 sessionStorage 暫存瞬間帶出畫面，再背景同步
-        const cacheKey = `checkin_user_${currentUid}`;
-        const cachedRaw = sessionStorage.getItem(cacheKey);
-        if (cachedRaw) {
-          try {
-            const cachedUser = JSON.parse(cachedRaw);
-            if (cachedUser && isActiveStatus(cachedUser.status)) {
-              currentUser = cachedUser;
-              renderBoundUser(currentUser);
-              btn.disabled = false;
-              btn.textContent = "立即打卡";
-            } else {
-              renderUnboundWithUid(currentUid, "目前尚未綁定");
-            }
-          } catch (_) {
-            renderUnboundWithUid(currentUid, "目前尚未綁定");
-          }
-        } else {
-          renderUnboundWithUid(currentUid, "目前尚未綁定");
-        }
-
-        // IP、GPS 與後端身分查核同時平行跑
-        const [, , userCheckResult] = await Promise.allSettled([
-          checkIp(),
-          requestLocation(30000),
-          verifyEmployee(currentUid)
-        ]);
-
-        if (userCheckResult.status === "fulfilled") {
-          const userCheck = userCheckResult.value;
-          const rawUser = userCheck && (userCheck.user || userCheck.data);
-          if (userCheck && userCheck.ok && rawUser && isActiveStatus(rawUser.status || rawUser["狀態"])) {
-            currentUser = {
-              empId: rawUser.empId || rawUser["工號"] || "",
-              name: rawUser.name || rawUser["姓名"] || "",
-              department: rawUser.department || rawUser["部門"] || "",
-              status: rawUser.status || rawUser["狀態"] || ""
-            };
-            sessionStorage.setItem(cacheKey, JSON.stringify(currentUser));
-            renderBoundUser(currentUser);
-            btn.disabled = false;
-            btn.textContent = "立即打卡";
-          } else {
-            currentUser = null;
-            sessionStorage.removeItem(cacheKey);
-            renderUnboundWithUid(currentUid, "目前尚未綁定");
-            btn.disabled = true;
-            btn.textContent = "尚未綁定";
-            setMessage("warn", "目前尚未綁定，請複製上方 UID 交由管理員加入員工名單並設為啟用。");
-          }
-        } else if (!currentUser) {
-          btn.disabled = true;
-          btn.textContent = "身分查詢逾時";
-          setMessage("warn", "後端身分查詢較慢，請稍後重整或再試一次。");
-        }
-      } catch (err) {
-        const msg = err && err.message ? err.message : String(err);
-        banner.textContent = `LIFF 初始化失敗：${msg}`;
-        renderUnboundWithUid(currentUid, "目前尚未綁定");
-        btn.disabled = true;
-        btn.textContent = "初始化失敗";
-        setMessage("error", `LIFF 初始化失敗：${escapeHtml(msg)}`);
-      }
-    }
-
-    init();
   </script>
 </body>
 </html>
