@@ -438,10 +438,10 @@
 
       try {
         await liff.init({ liffId: LIFF_ID });
-        if (!liff.isLoggedIn()) {
-          liff.login();
-          return;
-        }
+if (!liff.isLoggedIn()) {
+  liff.login({ redirectUri: "https://chanyeemd.github.io/checkinmaster/" });
+  return;
+}
         const profile = await liff.getProfile();
         userUid = profile.userId;
 
