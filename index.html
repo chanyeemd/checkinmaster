@@ -231,7 +231,7 @@
 
       <div id="checkList" class="check-list">
         <div>網路 IP：<span id="ipStatus">偵測中...</span></div>
-        <div>定位範圍：<span id="geoStatus">尚未驗證（限總部半徑 1 公里內）</span></div>
+        <div>定位範圍：<span id="geoStatus">定位取得中...</span></div>
       </div>
 
       <div id="messageBox"></div>
@@ -251,7 +251,7 @@
     // ====== 設定區 ======
     const LIFF_ID = "2013241697-pYzxAHY6";
     const REDIRECT_URI = "https://chanyeemd.github.io/checkinmaster/";
-    const GAS_URL = "https://script.google.com/macros/s/AKfycbxAGbiGZX3wih3r440XoQBymr6uh_hiN9VJ-XTt-z_W7b8rEvP_OXemJWXynNtAHqR2/exec"; // 請換成你的 /exec 網址
+    const GAS_URL = "https://script.google.com/macros/s/AKfycbxAGbiGZX3wih3r440XoQBymr6uh_hiN9VJ-XTt-z_W7b8rEvP_OXemJWXynNtAHqR2/exec";
     const ALLOWED_IP = "118.163.252.222";
     const MAX_DISTANCE_METERS = 1000;
 
@@ -261,11 +261,12 @@
 
     // ====== 狀態變數 ======
     let currentUid = "";
-    let currentUser = null; // { empId, name, department, status }
+    let currentUser = null;
     let currentIp = "";
     let ipMatched = false;
-    let currentCoords = null; // { lat, lng, distanceMeters }
+    let currentCoords = null;
     let isMobile = false;
+    let recordsLoadedForUid = "";
 
     function isActiveStatus(status) {
       return status === "啟用" || status === "在職";
@@ -296,7 +297,7 @@
       document.getElementById("panelCheckin").classList.toggle("hidden", !isCheckin);
       document.getElementById("panelRecords").classList.toggle("hidden", isCheckin);
 
-      if (!isCheckin && currentUid) {
+      if (!isCheckin && currentUid && recordsLoadedForUid !== currentUid) {
         loadRecords();
       }
     }
@@ -310,6 +311,14 @@
       }
       const cls = type === "error" ? "alert-danger" : type === "warn" ? "alert-warn" : "alert-ok";
       box.innerHTML = `<div class="alert ${cls}">${html}</div>`;
+    }
+
+    // ====== 顯示已綁定員工資訊 ======
+    function renderBoundUser(user) {
+      document.getElementById("userBox").innerHTML = `
+        <div><strong>${escapeHtml(user.department)}</strong>｜${escapeHtml(user.name)}</div>
+        <div style="font-size:12px; color:#656d76; margin-top:4px;">狀態：${escapeHtml(user.status)}</div>
+      `;
     }
 
     // ====== 顯示尚未綁定 + UID + 複製 ======
@@ -347,6 +356,17 @@
       return String(str).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
     }
 
+    // ====== 帶逾時的 fetch 輔助 ======
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 6000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
     // ====== 距離計算（Haversine 公式，單位：公尺） ======
     function calcDistanceMeters(lat1, lng1, lat2, lng2) {
       const toRad = (deg) => (deg * Math.PI) / 180;
@@ -365,7 +385,7 @@
     async function checkIp() {
       const el = document.getElementById("ipStatus");
       try {
-        const res = await fetch("https://api.ipify.org?format=json");
+        const res = await fetchWithTimeout("https://api.ipify.org?format=json", {}, 4000);
         const data = await res.json();
         currentIp = (data.ip || "").trim();
         ipMatched = currentIp === ALLOWED_IP;
@@ -379,7 +399,7 @@
     }
 
     // ====== 取得 GPS 定位 ======
-    function requestLocation() {
+    function requestLocation(maxAgeMs = 30000) {
       return new Promise((resolve) => {
         const el = document.getElementById("geoStatus");
         if (!navigator.geolocation) {
@@ -403,14 +423,18 @@
             el.textContent = `定位失敗（${err.message || "請確認已開啟定位權限"}）`;
             resolve(null);
           },
-          { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+          { enableHighAccuracy: false, timeout: 6000, maximumAge: maxAgeMs }
         );
       });
     }
 
     // ====== 查詢員工綁定狀態（呼叫 GAS） ======
     async function verifyEmployee(uid) {
-      const res = await fetch(`${GAS_URL}?action=checkUser&uid=${encodeURIComponent(uid)}`);
+      const res = await fetchWithTimeout(
+        `${GAS_URL}?action=checkUser&uid=${encodeURIComponent(uid)}`,
+        {},
+        7000
+      );
       return await res.json();
     }
 
@@ -423,12 +447,17 @@
       }
       listEl.innerHTML = "查詢本月紀錄中...";
       try {
-        const res = await fetch(`${GAS_URL}?action=records&uid=${encodeURIComponent(currentUid)}`);
+        const res = await fetchWithTimeout(
+          `${GAS_URL}?action=records&uid=${encodeURIComponent(currentUid)}`,
+          {},
+          7000
+        );
         const data = await res.json();
         if (!data.ok || !Array.isArray(data.records) || data.records.length === 0) {
           listEl.innerHTML = "本月尚無出勤紀錄。";
           return;
         }
+        recordsLoadedForUid = currentUid;
         listEl.innerHTML = data.records.map((r) => `
           <div class="record-item">
             <div><strong>${escapeHtml(r.type || r["動作"] || "打卡")}</strong>｜${escapeHtml(r.timestamp || r["伺服器時間"] || "")}</div>
@@ -457,10 +486,13 @@
       }
 
       btn.disabled = true;
-      btn.textContent = "驗證中...";
+      btn.textContent = "打卡中...";
 
-      await checkIp();
-      const loc = await requestLocation();
+      // 若尚未取得 IP 或定位才補抓，避免每次打卡重複等
+      const tasks = [];
+      if (!currentIp) tasks.push(checkIp());
+      if (!currentCoords) tasks.push(requestLocation(15000));
+      if (tasks.length > 0) await Promise.all(tasks);
 
       if (!ipMatched) {
         btn.disabled = false;
@@ -469,7 +501,7 @@
         return;
       }
 
-      if (!loc || loc.distanceMeters > MAX_DISTANCE_METERS) {
+      if (!currentCoords || currentCoords.distanceMeters > MAX_DISTANCE_METERS) {
         btn.disabled = false;
         btn.textContent = "立即打卡";
         setMessage("error", "你的位置不在指定區域（需在總部半徑 1 公里內且開啟定位）。");
@@ -477,31 +509,32 @@
       }
 
       try {
-        const res = await fetch(GAS_URL, {
+        const res = await fetchWithTimeout(GAS_URL, {
           method: "POST",
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({
             action: "checkin",
             uid: currentUid,
-            empId: currentUser.empId || currentUser["工號"] || "",
-            name: currentUser.name || currentUser["姓名"] || "",
-            department: currentUser.department || currentUser["部門"] || "",
+            empId: currentUser.empId || "",
+            name: currentUser.name || "",
+            department: currentUser.department || "",
             ip: currentIp,
-            lat: loc.lat,
-            lng: loc.lng,
-            distanceMeters: loc.distanceMeters,
+            lat: currentCoords.lat,
+            lng: currentCoords.lng,
+            distanceMeters: currentCoords.distanceMeters,
             clientTime: new Date().toISOString()
           })
-        });
+        }, 8000);
         const result = await res.json();
 
         if (result.ok) {
+          recordsLoadedForUid = ""; // 讓下次切到出勤紀錄分頁時重新抓最新一筆
           setMessage("ok", `打卡成功（${escapeHtml(result.time || "已記錄")}）`);
         } else {
           setMessage("error", escapeHtml(result.message || "打卡寫入失敗"));
         }
       } catch (e) {
-        setMessage("error", "連線後端失敗，請稍後再試。");
+        setMessage("error", "連線後端失敗或逾時，請稍後再試。");
       } finally {
         btn.disabled = false;
         btn.textContent = "立即打卡";
@@ -538,40 +571,60 @@
         currentUid = profile.userId || "";
         banner.textContent = "LIFF 連線正常";
 
-        // 先預設顯示目前尚未綁定 + UID（若後續驗證通過會覆蓋為員工資訊）
-        renderUnboundWithUid(currentUid, "目前尚未綁定");
-
-        await checkIp();
-        await requestLocation();
-
-        if (GAS_URL.includes("YOUR_GAS_DEPLOYMENT_ID")) {
-          setMessage("warn", "尚未設定 GAS 後端網址，目前僅顯示您的 LINE UID 供建檔。");
-          btn.textContent = "尚未設定後端";
-          btn.disabled = true;
-          return;
+        // 先用 sessionStorage 暫存瞬間帶出畫面，再背景同步
+        const cacheKey = `checkin_user_${currentUid}`;
+        const cachedRaw = sessionStorage.getItem(cacheKey);
+        if (cachedRaw) {
+          try {
+            const cachedUser = JSON.parse(cachedRaw);
+            if (cachedUser && isActiveStatus(cachedUser.status)) {
+              currentUser = cachedUser;
+              renderBoundUser(currentUser);
+              btn.disabled = false;
+              btn.textContent = "立即打卡";
+            } else {
+              renderUnboundWithUid(currentUid, "目前尚未綁定");
+            }
+          } catch (_) {
+            renderUnboundWithUid(currentUid, "目前尚未綁定");
+          }
+        } else {
+          renderUnboundWithUid(currentUid, "目前尚未綁定");
         }
 
-        const userCheck = await verifyEmployee(currentUid);
-        const rawUser = userCheck && (userCheck.user || userCheck.data);
-        if (userCheck && userCheck.ok && rawUser && isActiveStatus(rawUser.status || rawUser["狀態"])) {
-          currentUser = {
-            empId: rawUser.empId || rawUser["工號"] || "",
-            name: rawUser.name || rawUser["姓名"] || "",
-            department: rawUser.department || rawUser["部門"] || "",
-            status: rawUser.status || rawUser["狀態"] || ""
-          };
-          document.getElementById("userBox").innerHTML = `
-            <div><strong>${escapeHtml(currentUser.department)}</strong>｜${escapeHtml(currentUser.name)}</div>
-            <div style="font-size:12px; color:#656d76; margin-top:4px;">狀態：${escapeHtml(currentUser.status)}</div>
-          `;
-          btn.disabled = false;
-          btn.textContent = "立即打卡";
-        } else {
-          currentUser = null;
-          renderUnboundWithUid(currentUid, "目前尚未綁定");
+        // IP、GPS 與後端身分查核同時平行跑
+        const [, , userCheckResult] = await Promise.allSettled([
+          checkIp(),
+          requestLocation(30000),
+          verifyEmployee(currentUid)
+        ]);
+
+        if (userCheckResult.status === "fulfilled") {
+          const userCheck = userCheckResult.value;
+          const rawUser = userCheck && (userCheck.user || userCheck.data);
+          if (userCheck && userCheck.ok && rawUser && isActiveStatus(rawUser.status || rawUser["狀態"])) {
+            currentUser = {
+              empId: rawUser.empId || rawUser["工號"] || "",
+              name: rawUser.name || rawUser["姓名"] || "",
+              department: rawUser.department || rawUser["部門"] || "",
+              status: rawUser.status || rawUser["狀態"] || ""
+            };
+            sessionStorage.setItem(cacheKey, JSON.stringify(currentUser));
+            renderBoundUser(currentUser);
+            btn.disabled = false;
+            btn.textContent = "立即打卡";
+          } else {
+            currentUser = null;
+            sessionStorage.removeItem(cacheKey);
+            renderUnboundWithUid(currentUid, "目前尚未綁定");
+            btn.disabled = true;
+            btn.textContent = "尚未綁定";
+            setMessage("warn", "目前尚未綁定，請複製上方 UID 交由管理員加入員工名單並設為啟用。");
+          }
+        } else if (!currentUser) {
           btn.disabled = true;
-          btn.textContent = "尚未綁定";
-          setMessage("warn", "目前尚未綁定，請複製上方 UID 交由管理員加入員工名單並設為啟用。");
+          btn.textContent = "身分查詢逾時";
+          setMessage("warn", "後端身分查詢較慢，請稍後重整或再試一次。");
         }
       } catch (err) {
         const msg = err && err.message ? err.message : String(err);
