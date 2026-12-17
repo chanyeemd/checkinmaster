@@ -439,7 +439,7 @@
     }
 
     // ====== 查詢本月出勤紀錄（呼叫 GAS） ======
-    async function loadRecords() {
+   async function loadRecords() {
       const listEl = document.getElementById("recordsList");
       if (!currentUid) {
         listEl.innerHTML = "尚未取得使用者身分，無法查詢紀錄。";
@@ -450,22 +450,32 @@
         const res = await fetchWithTimeout(
           `${GAS_URL}?action=records&uid=${encodeURIComponent(currentUid)}`,
           {},
-          7000
+          8000
         );
+        if (!res.ok) {
+          listEl.innerHTML = `查詢失敗（HTTP ${res.status}）`;
+          return;
+        }
         const data = await res.json();
-        if (!data.ok || !Array.isArray(data.records) || data.records.length === 0) {
+        if (!data || data.ok === false) {
+          listEl.innerHTML = `查詢失敗：${escapeHtml((data && data.message) || "後端未回傳成功")}`;
+          return;
+        }
+        const rows = Array.isArray(data.records) ? data.records : [];
+        if (rows.length === 0) {
           listEl.innerHTML = "本月尚無出勤紀錄。";
           return;
         }
         recordsLoadedForUid = currentUid;
-        listEl.innerHTML = data.records.map((r) => `
+        listEl.innerHTML = rows.map((r) => `
           <div class="record-item">
-            <div><strong>${escapeHtml(r.type || r["動作"] || "打卡")}</strong>｜${escapeHtml(r.timestamp || r["伺服器時間"] || "")}</div>
+            <div><strong>${escapeHtml(r.type || r["動作"] || "打卡")}</strong>｜${escapeHtml(r.timestamp || r["伺服器時間"] || r.date || "")}</div>
             <div style="color:#656d76;">IP：${escapeHtml(r.ip || r["來源IP"] || "-")}｜距離：${escapeHtml(String(r.distance ?? r["距離(公尺)"] ?? "-"))}m</div>
           </div>
         `).join("");
       } catch (e) {
-        listEl.innerHTML = "查詢出勤紀錄失敗，請稍後再試。";
+        const errMsg = e && e.name === "AbortError" ? "連線逾時" : (e && e.message) || String(e);
+        listEl.innerHTML = `查詢出勤紀錄失敗：${escapeHtml(errMsg)}`;
       }
     }
 
