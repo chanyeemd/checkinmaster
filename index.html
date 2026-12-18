@@ -230,7 +230,6 @@
       font-weight: 600;
     }
 
-    /* 未綁定／未啟用狀態 */
     .notice-box {
       text-align: center;
       padding: 8px 0;
@@ -270,7 +269,6 @@
       cursor: pointer;
     }
 
-    /* 本月出勤紀錄頁 */
     .records-header {
       display: flex;
       align-items: center;
@@ -351,7 +349,8 @@
         <div id="unboundTitle" class="notice-title">此帳號尚未綁定</div>
         <div id="unboundDesc" class="notice-desc">請將下方 LINE UID 提供給行政人員建檔後再重新開啟。</div>
         <div id="uidDisplay" class="uid-box">-</div>
-        <button class="secondary-btn" type="button" onclick="copyUid()">複製 LINE UID</button>
+        <button id="copyUidBtn" class="secondary-btn" type="button" onclick="copyUid()">複製 LINE UID</button>
+        <button id="reloginBtn" class="secondary-btn hidden" type="button" onclick="reloginLiff()">重新登入</button>
       </div>
 
       <div id="activeView" class="hidden">
@@ -446,6 +445,14 @@
       setInterval(renderNow, 1000);
     }
 
+    function getIdTokenSafe() {
+      try {
+        return typeof liff.getIDToken === "function" ? (liff.getIDToken() || "") : "";
+      } catch (_) {
+        return "";
+      }
+    }
+
     async function initApp() {
       try {
         await liff.init({ liffId: LIFF_ID });
@@ -459,26 +466,37 @@
         const profile = await liff.getProfile();
         currentUid = profile.userId || "";
         if (!currentUid) {
-          showNotice("無法取得帳號資訊", "請重新開啟畫面或洽管理員。", "-");
+          showNotice("無法取得帳號資訊", "請重新開啟畫面或洽管理員。", "-", false);
           return;
         }
 
-        // 先平行查身分與環境，加速首屏
+        const idToken = encodeURIComponent(getIdTokenSafe());
         const [userRes] = await Promise.all([
-          fetch(`${GAS_URL}?action=checkUser&uid=${encodeURIComponent(currentUid)}`).then((r) => r.json()),
+          fetch(`${GAS_URL}?action=checkUser&uid=${encodeURIComponent(currentUid)}&idToken=${idToken}`).then((r) => r.json()),
           runEnvironmentCheck()
         ]);
 
         document.getElementById("loadingView").classList.add("hidden");
 
         if (!userRes.ok || !userRes.user) {
+          if (userRes.reason === "auth_failed") {
+            showNotice(
+              "登入憑證已失效",
+              userRes.message || "請重新登入後再試。",
+              currentUid,
+              true
+            );
+            return;
+          }
+
           const isInactive = userRes.reason === "inactive";
           showNotice(
             isInactive ? "帳號尚未啟用" : "此帳號尚未綁定",
             isInactive
               ? "您的員工帳號目前非啟用狀態，請洽行政人員確認。"
               : "請將下方 LINE UID 提供給行政人員建檔後再重新開啟。",
-            currentUid
+            currentUid,
+            false
           );
           return;
         }
@@ -492,19 +510,32 @@
         document.getElementById("activeView").classList.remove("hidden");
         startCooldownCountdown();
         syncCheckinButton();
-      } catch (err) {
+      } catch (_) {
         document.getElementById("liffStatus").textContent = "初始化異常";
         document.getElementById("loadingView").textContent = "載入失敗，請重新整理再試。";
       }
     }
 
-    function showNotice(title, desc, uid) {
+    function showNotice(title, desc, uid, showRelogin) {
       document.getElementById("loadingView").classList.add("hidden");
       document.getElementById("activeView").classList.add("hidden");
       document.getElementById("unboundTitle").textContent = title;
       document.getElementById("unboundDesc").textContent = desc;
       document.getElementById("uidDisplay").textContent = uid || "-";
+      document.getElementById("copyUidBtn").classList.toggle("hidden", showRelogin);
+      document.getElementById("reloginBtn").classList.toggle("hidden", !showRelogin);
       document.getElementById("unboundView").classList.remove("hidden");
+    }
+
+    function reloginLiff() {
+      try {
+        if (liff.isLoggedIn()) {
+          liff.logout();
+        }
+        liff.login();
+      } catch (_) {
+        location.reload();
+      }
     }
 
     async function copyUid() {
@@ -697,6 +728,7 @@
         const payload = {
           action: "checkin",
           uid: currentUid,
+          idToken: getIdTokenSafe(),
           empId: currentUser.empId || "",
           name: currentUser.name || "",
           ip: envState.ip,
@@ -714,7 +746,6 @@
         if (data.ok) {
           setCooldownSeconds(data.cooldownSeconds || COOLDOWN_SECONDS);
           setFeedback(data.message || `${data.workType || ""}打卡完成（${data.time || ""}）`, "ok");
-          // 若紀錄頁曾載入過，順便更新快取狀態
           loadRecords(false);
         } else {
           if (data.reason === "cooldown" && data.remainingSeconds) {
@@ -763,10 +794,16 @@
       }
 
       try {
-        const res = await fetch(`${GAS_URL}?action=records&uid=${encodeURIComponent(currentUid)}`);
+        const idToken = encodeURIComponent(getIdTokenSafe());
+        const res = await fetch(`${GAS_URL}?action=records&uid=${encodeURIComponent(currentUid)}&idToken=${idToken}`);
         const data = await res.json();
-        const rows = Array.isArray(data.records) ? data.records : [];
 
+        if (!data.ok && data.reason === "auth_failed") {
+          listEl.innerHTML = `<div class="empty-state">${escapeHtml(data.message || "登入憑證已失效，請重新開啟")}</div>`;
+          return;
+        }
+
+        const rows = Array.isArray(data.records) ? data.records : [];
         summaryEl.textContent = `本月共 ${rows.length} 筆`;
 
         if (rows.length === 0) {
