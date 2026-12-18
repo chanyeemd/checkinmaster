@@ -333,7 +333,7 @@
   <div class="container">
     <div class="header">
       <h1 class="title">總部打卡系統</h1>
-      <div id="liffStatus" class="subtitle">正在初始化...</div>
+      <div id="liffStatus" class="subtitle">正在初始化... · v3</div>
     </div>
 
     <div class="tabs">
@@ -341,7 +341,6 @@
       <button id="tabRecords" class="tab-btn" type="button" onclick="switchTab('records')">本月出勤紀錄</button>
     </div>
 
-    <!-- 分頁 1：打卡 -->
     <div id="panelCheckin" class="card">
       <div id="loadingView" class="empty-state">正在驗證身分與環境...</div>
 
@@ -383,7 +382,6 @@
       </div>
     </div>
 
-    <!-- 分頁 2：本月出勤紀錄 -->
     <div id="panelRecords" class="card hidden">
       <div class="records-header">
         <span id="recordsSummary">本月共 0 筆</span>
@@ -396,9 +394,9 @@
   </div>
 
   <script>
-    // ====== 系統參數 ======
     const LIFF_ID = "2013241697-pYzxAHY6";
     const GAS_URL = "https://script.google.com/macros/s/AKfycbxAGbiGZX3wih3r440XoQBymr6uh_hiN9VJ-XTt-z_W7b8rEvP_OXemJWXynNtAHqR2/exec";
+    const FRONT_BUILD = "v3-20261218";
 
     const ALLOWED_IP = "118.163.252.222";
     const HQ_LAT = 23.478976184536734;
@@ -406,7 +404,6 @@
     const MAX_DISTANCE_METERS = 1000;
     const COOLDOWN_SECONDS = 300;
 
-    // ====== 狀態 ======
     let currentUid = "";
     let currentUser = null;
     let envState = {
@@ -422,7 +419,6 @@
     let isSubmitting = false;
     let cooldownTimer = null;
 
-    // ====== 初始化 ======
     window.addEventListener("DOMContentLoaded", async () => {
       startClock();
       await initApp();
@@ -432,14 +428,10 @@
       const renderNow = () => {
         const now = new Date();
         const pad = (n) => String(n).padStart(2, "0");
-        const y = now.getFullYear();
-        const m = pad(now.getMonth() + 1);
-        const d = pad(now.getDate());
-        const hh = pad(now.getHours());
-        const mm = pad(now.getMinutes());
-        const ss = pad(now.getSeconds());
-        document.getElementById("clockDate").textContent = `${y}/${m}/${d}`;
-        document.getElementById("clockTime").textContent = `${hh}:${mm}:${ss}`;
+        document.getElementById("clockDate").textContent =
+          `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())}`;
+        document.getElementById("clockTime").textContent =
+          `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
       };
       renderNow();
       setInterval(renderNow, 1000);
@@ -453,10 +445,15 @@
       }
     }
 
+    function bust(url) {
+      const sep = url.includes("?") ? "&" : "?";
+      return `${url}${sep}_t=${Date.now()}`;
+    }
+
     async function initApp() {
       try {
         await liff.init({ liffId: LIFF_ID });
-        document.getElementById("liffStatus").textContent = "LIFF 連線正常";
+        document.getElementById("liffStatus").textContent = `LIFF 連線正常 · ${FRONT_BUILD}`;
 
         if (!liff.isLoggedIn()) {
           liff.login();
@@ -471,8 +468,9 @@
         }
 
         const idToken = encodeURIComponent(getIdTokenSafe());
+        const checkUrl = bust(`${GAS_URL}?action=checkUser&uid=${encodeURIComponent(currentUid)}&idToken=${idToken}`);
         const [userRes] = await Promise.all([
-          fetch(`${GAS_URL}?action=checkUser&uid=${encodeURIComponent(currentUid)}&idToken=${idToken}`).then((r) => r.json()),
+          fetch(checkUrl).then((r) => r.json()),
           runEnvironmentCheck()
         ]);
 
@@ -480,15 +478,9 @@
 
         if (!userRes.ok || !userRes.user) {
           if (userRes.reason === "auth_failed") {
-            showNotice(
-              "登入憑證已失效",
-              userRes.message || "請重新登入後再試。",
-              currentUid,
-              true
-            );
+            showNotice("登入憑證已失效", userRes.message || "請重新登入後再試。", currentUid, true);
             return;
           }
-
           const isInactive = userRes.reason === "inactive";
           showNotice(
             isInactive ? "帳號尚未啟用" : "此帳號尚未綁定",
@@ -511,7 +503,7 @@
         startCooldownCountdown();
         syncCheckinButton();
       } catch (_) {
-        document.getElementById("liffStatus").textContent = "初始化異常";
+        document.getElementById("liffStatus").textContent = `初始化異常 · ${FRONT_BUILD}`;
         document.getElementById("loadingView").textContent = "載入失敗，請重新整理再試。";
       }
     }
@@ -529,9 +521,7 @@
 
     function reloginLiff() {
       try {
-        if (liff.isLoggedIn()) {
-          liff.logout();
-        }
+        if (liff.isLoggedIn()) liff.logout();
         liff.login();
       } catch (_) {
         location.reload();
@@ -555,7 +545,6 @@
       }
     }
 
-    // ====== 網路與定位偵測（不外顯 IP 與距離） ======
     async function runEnvironmentCheck() {
       envState.ipChecking = true;
       envState.gpsChecking = true;
@@ -594,7 +583,7 @@
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 4500);
       try {
-        const res = await fetch("https://api.ipify.org?format=json", { signal: controller.signal });
+        const res = await fetch(bust("https://api.ipify.org?format=json"), { signal: controller.signal });
         const data = await res.json();
         return String(data.ip || "").trim();
       } catch (_) {
@@ -611,18 +600,9 @@
           return;
         }
         navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            resolve({
-              lat: pos.coords.latitude,
-              lng: pos.coords.longitude
-            });
-          },
+          (pos) => resolve({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
           () => resolve(null),
-          {
-            enableHighAccuracy: true,
-            timeout: 7000,
-            maximumAge: 15000
-          }
+          { enableHighAccuracy: true, timeout: 7000, maximumAge: 15000 }
         );
       });
     }
@@ -654,15 +634,13 @@
       recheckLink.classList.toggle("visible", anyFailed);
     }
 
-    // ====== 5 分鐘冷卻 ======
     function getCooldownKey() {
       return `checkin_cooldown_until_${currentUid || "guest"}`;
     }
 
     function setCooldownSeconds(seconds) {
       const sec = Math.max(0, Number(seconds) || 0);
-      const until = Date.now() + sec * 1000;
-      localStorage.setItem(getCooldownKey(), String(until));
+      localStorage.setItem(getCooldownKey(), String(Date.now() + sec * 1000));
       startCooldownCountdown();
     }
 
@@ -679,9 +657,7 @@
         cooldownTimer = null;
       }
       syncCheckinButton();
-      cooldownTimer = setInterval(() => {
-        syncCheckinButton();
-      }, 1000);
+      cooldownTimer = setInterval(syncCheckinButton, 1000);
     }
 
     function syncCheckinButton() {
@@ -697,7 +673,6 @@
         btn.textContent = "打卡寫入中...";
         return;
       }
-
       if (remaining > 0) {
         const mm = String(Math.floor(remaining / 60)).padStart(2, "0");
         const ss = String(remaining % 60).padStart(2, "0");
@@ -705,16 +680,12 @@
         btn.textContent = `冷卻中（${mm}:${ss}）`;
         return;
       }
-
       btn.textContent = "立即打卡";
       btn.disabled = checking || !ready || !currentUser;
     }
 
-    // ====== 執行打卡 ======
     async function handleCheckin() {
-      if (isSubmitting || !currentUser) return;
-      if (getRemainingCooldownSeconds() > 0) return;
-
+      if (isSubmitting || !currentUser || getRemainingCooldownSeconds() > 0) return;
       if (!envState.ipOk || !envState.gpsOk) {
         setFeedback("請確認網路與定位皆為「符合」後再打卡", "fail");
         return;
@@ -737,7 +708,7 @@
           distanceMeters: envState.distanceMeters
         };
 
-        const res = await fetch(GAS_URL, {
+        const res = await fetch(bust(GAS_URL), {
           method: "POST",
           body: JSON.stringify(payload)
         });
@@ -767,35 +738,28 @@
       el.className = `feedback ${type || ""}`.trim();
     }
 
-    // ====== 分頁切換與本月出勤紀錄 ======
     function switchTab(tab) {
       const isCheckin = tab === "checkin";
       document.getElementById("tabCheckin").classList.toggle("active", isCheckin);
       document.getElementById("tabRecords").classList.toggle("active", !isCheckin);
       document.getElementById("panelCheckin").classList.toggle("hidden", !isCheckin);
       document.getElementById("panelRecords").classList.toggle("hidden", isCheckin);
-
-      if (!isCheckin) {
-        loadRecords(true);
-      }
+      if (!isCheckin) loadRecords(true);
     }
 
     async function loadRecords(showLoading) {
       const listEl = document.getElementById("recordList");
       const summaryEl = document.getElementById("recordsSummary");
-
       if (!currentUid) {
         listEl.innerHTML = `<div class="empty-state">尚未取得帳號資訊</div>`;
         return;
       }
-
-      if (showLoading) {
-        listEl.innerHTML = `<div class="empty-state">正在查詢本月紀錄...</div>`;
-      }
+      if (showLoading) listEl.innerHTML = `<div class="empty-state">正在查詢本月紀錄...</div>`;
 
       try {
         const idToken = encodeURIComponent(getIdTokenSafe());
-        const res = await fetch(`${GAS_URL}?action=records&uid=${encodeURIComponent(currentUid)}&idToken=${idToken}`);
+        const url = bust(`${GAS_URL}?action=records&uid=${encodeURIComponent(currentUid)}&idToken=${idToken}`);
+        const res = await fetch(url);
         const data = await res.json();
 
         if (!data.ok && data.reason === "auth_failed") {
@@ -805,7 +769,6 @@
 
         const rows = Array.isArray(data.records) ? data.records : [];
         summaryEl.textContent = `本月共 ${rows.length} 筆`;
-
         if (rows.length === 0) {
           listEl.innerHTML = `<div class="empty-state">本月尚無打卡紀錄</div>`;
           return;
@@ -813,13 +776,10 @@
 
         listEl.innerHTML = rows.map((r) => {
           const isOff = r.type === "下班";
-          const badgeClass = isOff ? "badge off" : "badge work";
-          const label = isOff ? "下班" : "上班";
-          const timeText = r.timestamp || r.date || "";
           return `
             <div class="record-item">
-              <div class="record-time">${escapeHtml(timeText)}</div>
-              <span class="${badgeClass}">${label}</span>
+              <div class="record-time">${escapeHtml(r.timestamp || r.date || "")}</div>
+              <span class="badge ${isOff ? "off" : "work"}">${isOff ? "下班" : "上班"}</span>
             </div>
           `;
         }).join("");
@@ -837,8 +797,7 @@
         Math.sin(dLat / 2) * Math.sin(dLat / 2) +
         Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
         Math.sin(dLng / 2) * Math.sin(dLng / 2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      return R * c;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
     function escapeHtml(str) {
